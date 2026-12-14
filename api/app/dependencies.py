@@ -79,6 +79,12 @@ _BEARER_LEN = len(_BEARER_PREFIX)
 
 
 def _decode_token(request: Request, settings: Settings) -> dict[str, object] | None:
+    """
+    Decode and verify a JWT from the Authorization header.
+    Returns the payload dict on success, None if no token is present.
+    Raises HTTP 401 if the token is present but expired or invalid.
+    Used by get_current_user (required auth) only.
+    """
     auth_header: str | None = request.headers.get("Authorization")
     if not auth_header or not auth_header.startswith(_BEARER_PREFIX):
         return None
@@ -97,11 +103,30 @@ def _decode_token(request: Request, settings: Settings) -> dict[str, object] | N
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
 
 
+def _try_decode_token(request: Request, settings: Settings) -> dict[str, object] | None:
+    """
+    Silently decode a JWT — NEVER raises.
+    Returns payload on success, None if absent, expired or invalid.
+    Used by get_current_user_optional so that routes with optional auth
+    are not broken for anonymous users carrying a stale/expired token.
+    """
+    auth_header: str | None = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith(_BEARER_PREFIX):
+        return None
+    token = auth_header[_BEARER_LEN:]
+    try:
+        return jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+    except (jwt.ExpiredSignatureError, jwt.InvalidTokenError) as exc:
+        logger.debug("Optional auth: ignoring stale/invalid token (%s)", type(exc).__name__)
+        return None
+
+
 async def get_current_user_optional(
     request: Request,
     settings: Settings = Depends(get_settings),
 ) -> dict[str, object] | None:
-    return _decode_token(request, settings)
+    # Uses _try_decode_token so an expired token = anonymous, not 401
+    return _try_decode_token(request, settings)
 
 
 async def get_current_user(

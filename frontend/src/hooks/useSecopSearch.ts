@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import type { FilterValues } from '@/components/search/FilterPanel';
-import { getContractsToken } from '@/store/useAuthStore';
+import { getContractsToken, authFetch } from '@/store/useAuthStore';
 
 export interface SecopSearchResult {
   results: SecopProcessCard[];
@@ -75,18 +75,19 @@ export function useSecopSearch(): UseSecopSearchReturn {
       params.set('limit', '20');
 
       try {
-        // getContractsToken reads from cookie first, then from Zustand persist
         const token = getContractsToken();
         const headers: Record<string, string> = {};
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        const res = await fetch(`${API_BASE}/api/v1/secop/search?${params}`, { headers });
+        const fetcher = token ? authFetch : fetch;
+        const res = await fetcher(`${API_BASE}/api/v1/secop/search?${params}`, { headers });
         const json = await res.json();
 
         // 402 = freemium gate hit — still set data so UI can show gate modal
         if (res.ok || res.status === 402) {
           setData(json as SecopSearchResult);
         } else if (res.status === 401) {
+          // authFetch already triggered logout; show friendly message
           setError('Sesión expirada. Vuelve a iniciar sesión.');
         } else {
           setError((json as { detail?: string }).detail ?? `Error del servidor (${res.status})`);

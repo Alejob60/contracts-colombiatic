@@ -3,7 +3,7 @@
  * Cached in memory for the session to avoid repeated requests.
  */
 import { useState, useEffect } from 'react';
-import { getContractsToken } from '@/store/useAuthStore';
+import { getContractsToken, authFetch } from '@/store/useAuthStore';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '';
 
@@ -33,7 +33,7 @@ export function useProfileCompletion(enabled = true) {
     const token = getContractsToken();
     if (!token) { setLoading(false); return; }
 
-    fetch(`${API_BASE}/api/v1/company/completion-score`, {
+    authFetch(`${API_BASE}/api/v1/company/completion-score`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(r => r.ok ? r.json() : null)

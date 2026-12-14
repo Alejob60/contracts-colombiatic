@@ -174,6 +174,19 @@ export async function apiLogin(email: string, password: string) {
   };
 }
 
+/**
+ * authFetch — wrapper que hace auto-logout ante 401.
+ * Usar para todas las llamadas a rutas protegidas del Contracts API.
+ */
+export async function authFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const res = await fetch(input, init);
+  if (res.status === 401) {
+    // Token expired or invalid — clear session so the login page shows up
+    useAuthStore.getState().logout();
+  }
+  return res;
+}
+
 export async function apiRegister(name: string, email: string, password: string) {
   const res = await fetch(`${API_BASE}/api/auth/register`, {
     method: 'POST',
