@@ -59,6 +59,11 @@ Pago vía Wompi (mismas credenciales que Atelier). Plan registrado como
 - **JWT compartido**: el API verifica tokens localmente con `PyJWT` y el mismo
   `JWT_SECRET` de RealCulture. NO llama a RealCulture por HTTP (trampa de loopback
   documentada en `atelier.conf`).
+  **⚠️ Trampa crítica**: el `JWT_SECRET` de NestJS (128 chars) y el del contracts-api
+  **deben ser idénticos**. Si se re-despliega el contracts-api con un `.env` nuevo,
+  copiar el secreto exacto desde `/opt/realculture/.env → JWT_SECRET` al
+  `/opt/contracts-api/.env → JWT_SECRET`. Un mismatch produce 401 en TODOS los
+  endpoints aunque el login parezca exitoso (el token se genera pero no se verifica).
 - **`X-Tenant-ID: contracts`** lo inyecta nginx, NO el frontend. Previene spoofing.
 - **Redis DB 2**: evita colisión con GovDocs (DB 0) y Atelier (DB 1).
 - **pgvector**: embeddings Titan-1024 con índice HNSW/IVFFlat. Verificar que la
